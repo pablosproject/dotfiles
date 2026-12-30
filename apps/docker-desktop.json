@@ -1,0 +1,21 @@
+{
+  "AnalyticsEnabled": true,
+  "AutoDownloadUpdates": true,
+  "AutoPauseTimedActivitySeconds": 30,
+  "AutoPauseTimeoutSeconds": 300,
+  "AutoStart": false,
+  "ContainerTerminal": "integrated",
+  "DesktopTerminalEnabled": false,
+  "EnableCLIHints": true,
+  "OpenUIOnStartupDisabled": false,
+  "SbomIndexing": true,
+  "ScoutNotificationPopupsEnabled": true,
+  "ScoutOsNotificationsEnabled": false,
+  "ShowAnnouncementNotifications": true,
+  "ShowGeneralNotifications": true,
+  "ShowPromotionalNotifications": true,
+  "ShowSurveyNotifications": true,
+  "ThemeSource": "system",
+  "UseBackgroundIndexing": false,
+  "UseResourceSaver": true
+}

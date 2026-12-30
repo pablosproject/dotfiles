@@ -1,0 +1,301 @@
+#!/bin/bash
+# Public-interface integration tests. Every write is confined to a temporary tree.
+set -eu
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd -P)
+for file in "$ROOT/dot/bin/dot" "$ROOT"/dot/lib/*.sh "$ROOT"/dot/lib/components/*.sh "$ROOT"/dot/commands/*.sh "$0"; do
+    /bin/bash -n "$file"
+done
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck -x -P SCRIPTDIR "$ROOT/dot/bin/dot" "$0"
+else
+    printf '%s\n' 'SKIP: ShellCheck is not installed'
+fi
+command -v stow >/dev/null 2>&1 || { printf '%s\n' 'GNU Stow required for integration tests' >&2; exit 1; }
+STOW=$(command -v stow)
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/dot-tests.XXXXXX")
+trap 'rm -rf -- "$TMP"' EXIT
+repo="$TMP/checkout with spaces"
+target="$TMP/target with spaces"
+mkdir -p "$repo/home/.config/example" "$repo/apps" "$target" "$TMP/bin" "$TMP/host home"
+cp -R "$ROOT/dot" "$repo/dot"
+rm -rf "$repo/dot/seeds"
+mkdir -p "$repo/dot/seeds/.app dir"
+printf 'seed\n' > "$repo/dot/seeds/.app dir/settings"
+printf 'managed\n' > "$repo/home/.config/example/settings with spaces"
+printf 'other\n' > "$repo/home/.other"
+printf 'inert\n' > "$repo/apps/snapshot"
+# An unsafe host Stow configuration must not leak into the CLI invocation.
+printf '%s\n' '--adopt' > "$TMP/host home/.stowrc"
+export HOME="$TMP/host home"
+export DOT_TEST_LOG="$TMP/tool calls" DOT_TEST_STOW="$STOW"
+: > "$DOT_TEST_LOG"
+cat > "$TMP/bin/stow" <<'STOW_WRAPPER'
+#!/bin/bash
+printf 'stow %s\n' "$*" >> "$DOT_TEST_LOG"
+exec "$DOT_TEST_STOW" "$@"
+STOW_WRAPPER
+cat > "$TMP/bin/brew" <<'BREW_STUB'
+#!/bin/bash
+printf '%s\n' 'ERROR: brew must never execute' >> "$DOT_TEST_LOG"
+exit 99
+BREW_STUB
+cat > "$TMP/bin/git" <<'GIT_STUB'
+#!/bin/bash
+printf 'git %s\n' "$*" >> "$DOT_TEST_LOG"
+case "$1" in
+    config) exec /usr/bin/git "$@" ;;
+    clone) for last; do :; done; mkdir -p "$last"; exit 0 ;;
+esac
+[ "$1" = -C ] || exit 99
+shift 2
+case "$*" in
+    'status --porcelain --untracked-files=normal')
+        if [ "${DOT_TEST_GIT_STATE:-clean}" = dirty ]; then printf ' M README.md\n'; fi ;;
+    'rev-parse --verify HEAD') printf 'fixture-head\n' ;;
+    'rev-parse --abbrev-ref --symbolic-full-name @{upstream}')
+        [ "${DOT_TEST_GIT_STATE:-clean}" != missing ] || exit 1
+        printf 'origin/main\n' ;;
+    'rev-list --left-right --count HEAD...@{upstream}') printf '1\t2\n' ;;
+    *) printf 'ERROR: forbidden git invocation\n' >> "$DOT_TEST_LOG"; exit 99 ;;
+esac
+GIT_STUB
+chmod +x "$TMP"/bin/*
+export PATH="$TMP/bin:$PATH"
+cli="$repo/dot/bin/dot"
+repo_real=$(cd "$repo" && pwd -P)
+passes=0
+check() { passes=$((passes + 1)); printf 'ok %s - %s\n' "$passes" "$*"; }
+run() { "$cli" "$@" > "$TMP/output" 2>&1; }
+reject() { if run "$@"; then cat "$TMP/output" >&2; printf 'Expected refusal: %s\n' "$*" >&2; exit 1; fi; }
+empty_target() { [ -z "$(ls -A "$target")" ]; }
+cd "$TMP"
+run help
+run --help
+[ ! -s "$DOT_TEST_LOG" ]
+check 'help has no tool calls, works outside checkout'
+run diff --target "$target"
+empty_target
+run --dry-run --target "$target" apply
+empty_target
+check 'diff and apply --dry-run leave existing target empty'
+run doctor --dry-run --target "$target"
+empty_target
+check 'doctor is read-only, no brew execution'
+reject diff --target "$TMP/nonexistent"
+[ ! -e "$TMP/nonexistent" ]
+reject apply --target "$repo"
+reject apply --target /
+reject apply diff --target "$target"
+reject export amethyst
+reject import amethyst
+reject export macos
+reject import macos
+reject apply --only macos_defaults
+reject update --only unknown
+reject update --only macos_defaults --target "$target"
+reject --target
+reject init --target "$target"
+reject apply --all
+check 'invalid arguments, unimplemented commands, and unsafe targets refused'
+printf 'keep me\n' > "$target/.other"
+reject apply --target "$target"
+[ "$(cat "$target/.other")" = 'keep me' ]
+[ ! -e "$target/.config" ]
+reject apply --dry-run --target "$target"
+check 'conflict preflight refuses entire apply without moving or adopting files'
+rm "$target/.other"
+printf '%s\n' '--adopt' > "$repo/.stowrc"
+reject apply --target "$target"
+empty_target
+rm "$repo/.stowrc"
+check 'repository .stowrc rejected'
+: > "$DOT_TEST_LOG"
+run apply --target "$target"
+[ "$(wc -l < "$DOT_TEST_LOG" | tr -d ' ')" = 2 ]
+head -1 "$DOT_TEST_LOG" | grep -q -- --simulate
+if tail -1 "$DOT_TEST_LOG" | grep -q -- --simulate; then exit 1; fi
+[ -d "$target/.config/example" ] && [ ! -L "$target/.config" ] && [ ! -L "$target/.config/example" ]
+[ -L "$target/.config/example/settings with spaces" ]
+[ "$(cat "$target/.config/example/settings with spaces")" = managed ]
+[ -L "$target/.other" ]
+[ ! -e "$target/snapshot" ] && [ ! -e "$target/apps" ]
+check 'preflight precedes file-level apply; spaces supported; apps inert'
+before=$(find "$target" -type l -exec readlink {} \;)
+run apply --target "$target"
+[ "$before" = "$(find "$target" -type l -exec readlink {} \;)" ]
+run diff --target "$target"
+check 'repeated apply is idempotent'
+[ "$(cat "$target/.app dir/settings")" = seed ] && [ ! -L "$target/.app dir/settings" ]
+printf 'changed by app\n' > "$target/.app dir/settings"
+run apply --target "$target"
+[ "$(cat "$target/.app dir/settings")" = 'changed by app' ]
+check 'seeds are copied once and never overwrite app settings'
+rm -rf "$target"
+mkdir "$target"
+run link --dry-run --target "$target"
+empty_target
+run link --target "$target"
+run link --target "$target"
+"$target/.local/bin/dot" diff --target "$TMP/host home" > "$TMP/output" 2>&1 || true
+grep -q "^Repository: $repo_real\$" "$TMP/output"
+ln -sfn /elsewhere "$target/.local/bin/dot"
+reject link --target "$target"
+rm "$target/.local/bin/dot"
+printf 'mine\n' > "$target/.local/bin/dot"
+reject link --target "$target"
+[ "$(cat "$target/.local/bin/dot")" = mine ]
+check 'link runs the CLI through a symlink and never replaces other files'
+export DOT_TEST_GIT_STATE=dirty
+reject update --dry-run --target "$target"
+grep -q 'repository sporco' "$TMP/output"
+export DOT_TEST_GIT_STATE=missing
+reject update --target "$target"
+grep -q 'nessun upstream' "$TMP/output"
+export DOT_TEST_GIT_STATE=clean
+run update --dry-run --target "$target"
+grep -q '1.*2' "$TMP/output"
+if grep -q ERROR "$DOT_TEST_LOG"; then cat "$DOT_TEST_LOG" >&2; exit 1; fi
+check 'update refuses dirty/missing upstream; clean path reads local Git only'
+# macOS settings: `defaults` and `killall` are stubs over files, one per key.
+export DOT_TEST_STORE="$TMP/store"
+mkdir "$DOT_TEST_STORE"
+cat > "$TMP/bin/defaults" <<'DEFAULTS_STUB'
+#!/bin/bash
+printf 'defaults %s\n' "$*" >> "$DOT_TEST_LOG"
+scope=user
+if [ "$1" = -currentHost ]; then scope=host; shift; fi
+file="$DOT_TEST_STORE/$scope $2 $3"
+case "$1" in
+    read) [ -f "$file" ] && cat "$file" ;;
+    write)
+        [ "$3" != "${DOT_TEST_LOCKED:-}" ] || exit 0
+        case "$4 $5" in '-bool true') echo 1 ;; '-bool false') echo 0 ;; *) printf '%s\n' "$5" ;; esac > "$file" ;;
+    *) exit 99 ;;
+esac
+DEFAULTS_STUB
+cat > "$TMP/bin/killall" <<'KILLALL_STUB'
+#!/bin/bash
+printf 'killall %s\n' "$*" >> "$DOT_TEST_LOG"
+KILLALL_STUB
+chmod +x "$TMP/bin/defaults" "$TMP/bin/killall"
+[ "$(command -v defaults)" = "$TMP/bin/defaults" ] && [ "$(command -v killall)" = "$TMP/bin/killall" ]
+mkdir -p "$repo/home/.config/macos"
+conf="$repo/home/.config/macos/defaults.conf"
+cat > "$conf" <<'CONF'
+# comment
+
+NSGlobalDomain KeyRepeat int 1
+NSGlobalDomain com.example.scaling float 3.0
+currentHost:NSGlobalDomain com.apple.mouse.tapBehavior int 0
+com.apple.dock autohide bool true
+com.apple.dock mru-spaces bool false
+com.apple.screencapture location string ~/Shots with spaces
+CONF
+no_writes() { ! grep -Eq 'write|killall' "$DOT_TEST_LOG"; }
+stored() { cat "$DOT_TEST_STORE/$1"; }
+: > "$DOT_TEST_LOG"
+run update --dry-run
+run update --only macos_defaults --dry-run
+run doctor --target "$target"
+run doctor || true
+grep -q 'Avviso: preferenze macOS' "$TMP/output"
+run update --target "$target"
+no_writes
+check 'macOS settings: dry-run, doctor, and --target never write'
+run update
+[ "$(stored 'user com.apple.dock autohide')" = 1 ]
+[ "$(stored 'user com.apple.dock mru-spaces')" = 0 ]
+[ "$(stored 'host NSGlobalDomain com.apple.mouse.tapBehavior')" = 0 ]
+[ "$(stored 'user com.apple.screencapture location')" = "$HOME/Shots with spaces" ]
+grep -q 'write NSGlobalDomain com.example.scaling -float 3.0' "$DOT_TEST_LOG"
+[ "$(grep -c '^killall Dock$' "$DOT_TEST_LOG")" = 1 ]
+: > "$DOT_TEST_LOG"
+run update
+no_writes
+printf '3\n' > "$DOT_TEST_STORE/user NSGlobalDomain com.example.scaling"
+run update
+no_writes
+check 'update applies typed macOS settings once and is idempotent'
+printf '5\n' > "$DOT_TEST_STORE/user NSGlobalDomain KeyRepeat"
+run init --only macos_defaults
+[ "$(stored 'user NSGlobalDomain KeyRepeat')" = 1 ]
+[ "$(grep -c ' write ' "$DOT_TEST_LOG")" = 1 ]
+export DOT_TEST_GIT_STATE=dirty
+printf '5\n' > "$DOT_TEST_STORE/user NSGlobalDomain KeyRepeat"
+reject update
+[ "$(stored 'user NSGlobalDomain KeyRepeat')" = 5 ]
+run update --only macos_defaults
+[ "$(stored 'user NSGlobalDomain KeyRepeat')" = 1 ]
+check '--only writes only differences and skips the Git checks'
+printf '5\n' > "$DOT_TEST_STORE/user NSGlobalDomain KeyRepeat"
+export DOT_TEST_LOCKED=KeyRepeat
+reject update --only macos_defaults
+grep -q 'non applicate' "$TMP/output"
+unset DOT_TEST_LOCKED
+printf 'NSGlobalDomain KeyRepeat integer 1\n' > "$conf"
+reject update --only macos_defaults
+grep -q 'tipo non valido' "$TMP/output"
+check 'ineffective writes and invalid settings are reported'
+# Full init in the temporary HOME, with stubs for every installer and download.
+printf 'com.apple.dock autohide bool true\n' > "$conf"
+cat > "$repo/Brewfile" <<'BREWFILE'
+brew "stow"
+cask "alpha"
+cask "beta@tip"
+cask "gamma"
+cask "font-one"
+BREWFILE
+cat > "$TMP/bin/brew" <<'BREW_STUB'
+#!/bin/bash
+printf 'brew %s\n' "$*" >> "$DOT_TEST_LOG"
+[ "$1" != list ] || { cat "$DOT_TEST_CASKS"; exit 0; }
+for arg; do case "$arg" in --file=*) cp "${arg#--file=}" "$DOT_TEST_BUNDLE" ;; esac; done
+exit "${DOT_TEST_BREW_STATUS:-0}"
+BREW_STUB
+printf '%s\n' '#!/bin/bash' 'exit 22' > "$TMP/bin/curl"
+chmod +x "$TMP/bin/curl"
+export DOT_TEST_BUNDLE="$TMP/bundle" DOT_TEST_CASKS="$TMP/casks"
+: > "$DOT_TEST_CASKS"
+mkdir -p "$HOME/Library/Fonts" "$HOME/.config/example"
+: > "$HOME/Library/Fonts/LigalexMono.ttf"
+printf 'mine\n' > "$HOME/.other"
+init() { printf '%b' "$1" | "$cli" init > "$TMP/output" 2>&1; }
+before=$(cd "$HOME" && find . | sort)
+run init --dry-run
+[ "$before" = "$(cd "$HOME" && find . | sort)" ] && [ ! -e "$DOT_TEST_BUNDLE" ]
+if "$cli" init < /dev/null > "$TMP/output" 2>&1; then exit 1; fi
+[ ! -e "$DOT_TEST_BUNDLE" ]
+check 'init --dry-run and missing answers install and change nothing'
+# Drop beta with the arrow key, drop and take back gamma with j, decline replacing.
+init '\033[B j  \nn\nAda Example\nada@example.com\n'
+[ "$(cat "$DOT_TEST_BUNDLE")" = "$(grep -v beta "$repo/Brewfile")" ]
+[ "$(cat "$HOME/.other")" = mine ] && [ ! -L "$HOME/.other" ]
+[ "$(/usr/bin/git config --file "$HOME/.gitconfig.local" user.email)" = ada@example.com ]
+[ -d "$HOME/.oh-my-zsh" ]
+check 'init installs chosen apps and keeps existing files when declined'
+init '\ns\n'
+grep -q '◯.*beta@tip' "$TMP/output"
+[ "$(cat "$DOT_TEST_BUNDLE")" = "$(grep -v beta "$repo/Brewfile")" ]
+[ -L "$HOME/.other" ] && [ "$(cat "$HOME/.other")" = other ]
+[ "$(cat "$HOME"/.local/state/dotfiles/backups/home-*/.other)" = mine ]
+run init --all
+[ "$(cat "$DOT_TEST_BUNDLE")" = "$(cat "$repo/Brewfile")" ]
+check 'init remembers the choice, backs up replaced files, and --all takes every app'
+printf 'alpha\nbeta@tip\ngamma\n' > "$DOT_TEST_CASKS"
+run init < /dev/null
+grep -q 'già tutte installate' "$TMP/output"
+: > "$DOT_TEST_CASKS"
+check 'init asks nothing when every app is installed'
+rm "$HOME/.other"
+printf 'mine again\n' > "$HOME/.other"
+rm -rf "$HOME/.config/example"
+printf 'a file where a directory is needed\n' > "$HOME/.config/example"
+if init '\ns\n'; then exit 1; fi
+[ "$(cat "$HOME/.other")" = 'mine again' ]
+rm "$HOME/.config/example" "$HOME/Library/Fonts/LigalexMono.ttf"
+if printf 's\n' | DOT_TEST_BREW_STATUS=1 "$cli" init --all > "$TMP/output" 2>&1; then exit 1; fi
+grep -q 'pacchetti Homebrew' "$TMP/output"
+grep -q 'font Ligalex' "$TMP/output"
+[ -L "$HOME/.other" ]
+check 'init restores files when linking fails and reports each failure'
+printf 'PASS: %s integration groups (temporary targets only)\n' "$passes"

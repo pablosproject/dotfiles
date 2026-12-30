@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "backupFrequency": 30,
+    "language": "en-US",
+    "darkMode": "system",
+    "showDefaults": false,
+    "allowBeta": true,
+    "autoUpdate": true,
+    "isStandardView": false,
+    "isStandardViewSuperkeys": false
+  },
+  "lens": {
+    "enabled": false,
+    "opacity": 0.85,
+    "showUnderglow": false,
+    "layout": "en-US",
+    "layerNames": [],
+    "overlayMode": true,
+    "overlayAutoShow": true,
+    "overlayAutoShowDuration": 3000,
+    "resizeMode": false,
+    "migratedFromStandalone": true
+  }
+}

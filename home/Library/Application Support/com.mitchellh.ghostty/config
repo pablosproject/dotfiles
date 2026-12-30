@@ -1,0 +1,12 @@
+font-size = 15
+keybind = shift+enter=text:\n
+
+quick-terminal-position = center
+quick-terminal-animation-duration = 0
+
+font-family = Ligalex Mono
+font-feature = calt
+font-feature = liga
+
+theme = One Double Dark
+#theme = Catppuccin Frappe

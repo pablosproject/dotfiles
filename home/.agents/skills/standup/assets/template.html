@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standup · __DATE__</title>
+<style>
+/* VOICE work: the clean handover sheet, read as threads
+   IDEA every open point sits on the same line as the result it came from; results with nothing left say so
+   PICTURE per project, pairs "result → what it left open", joined by a thin connector
+   COLOUR pure white, black ink, vermilion only for what is still open
+   TYPE Sofia Sans Condensed 800 + Instrument Sans
+   LAYOUT laptop: project | result → follow-up; phone: result, then its follow-up indented below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3eeea);--soft:light-dark(#5b5652,#b3aaa4);--rule:light-dark(#111111,#f3eeea);--hair:light-dark(#e2dedb,#3a302b);--red:light-dark(#c4330c,#ff7a52);--tint:light-dark(#f7f4f2,#1c1511)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:auto}
+h1{font:800 clamp(34px,5vw,48px)/1.05 "Avenir Next Condensed","Sofia Sans Condensed","Arial Narrow",sans-serif;letter-spacing:-.01em;margin:0}
+.sub{color:var(--soft);margin:6px 0 24px}
+ul{list-style:none;margin:0;padding:0}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;line-height:1.2;padding:3px 8px 3px 5px;border-radius:3px;white-space:nowrap;color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
+.st i{font-style:normal;width:16px;height:16px;display:grid;place-items:center;font-size:11px;border-radius:2px;background:var(--red);color:var(--bg)}
+.st.fix{background:var(--red);color:var(--bg)}
+.st.fix i{background:var(--bg);color:var(--red)}
+.sheet{border-top:3px solid var(--rule)}
+.head,.row{display:grid;grid-template-columns:minmax(140px,190px) minmax(0,1fr) 44px;column-gap:28px}
+.pair,.phead{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1.35fr)}
+.head{border-bottom:1px solid var(--rule);padding:6px 0;align-items:center}
+.head>span{font-weight:600;color:var(--soft);font-size:14px}
+.colbtn{font:600 15px/1.2 system-ui,-apple-system,sans-serif;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left;min-height:44px}
+.colbtn[data-k=open]{color:var(--red)}
+.colbtn::before{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px}
+.colbtn[aria-expanded=false]::before{transform:rotate(-45deg);margin-top:0}
+.phead .colbtn[data-k=open]{grid-column:3}
+.row{border-bottom:1px solid var(--hair);padding:14px 0;align-items:start}
+.row h3{font:800 22px/1.1 "Avenir Next Condensed","Sofia Sans Condensed","Arial Narrow",sans-serif;margin:2px 0 0}
+.pair{padding:6px 0;align-items:start}
+.pair+.pair{border-top:1px dotted var(--hair)}
+.d{padding-left:24px;position:relative}
+.d::before{content:'';position:absolute;left:3px;top:.32em;width:6px;height:11px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(40deg)}
+.d.orphan{color:var(--soft)}
+.d.orphan::before{display:none}
+.link{position:relative;height:1.5em}
+.link::before{content:'';position:absolute;left:2px;right:6px;top:.75em;border-top:1.5px solid var(--red)}
+.link::after{content:'';position:absolute;right:3px;top:calc(.75em - 4px);width:7px;height:7px;border:solid var(--red);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.pair.closed .link::before{border-top:1px dashed var(--hair)}
+.pair.closed .link::after{display:none}
+.o li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;margin:0 0 8px}
+.o li:last-child{margin:0}
+.o .st{align-self:start;margin-top:1px}
+.o b{font-weight:700}
+.o p{margin:2px 0 0;grid-column:2}
+.nf{color:var(--soft);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sheet.no-done .d,.sheet.no-done .link{display:none}
+.sheet.no-done .pair.closed{display:none}
+.sheet.no-done .pair,.sheet.no-done .phead{grid-template-columns:minmax(0,1fr)}
+.sheet.no-open .o,.sheet.no-open .link{display:none}
+.sheet.no-open .pair,.sheet.no-open .phead{grid-template-columns:minmax(0,1fr)}
+.sheet.no-done .phead .colbtn[data-k=open]{grid-column:1}
+.sheet.no-done.no-open .pair{display:none}
+.more{width:44px;height:44px;border:1px solid var(--hair);border-radius:50%;background:var(--bg);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.more::before{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px}
+.more[aria-expanded=true]::before{transform:rotate(-135deg);margin-top:4px}
+.detail{grid-column:2/-1;margin-top:12px;padding:14px 0 2px;border-top:1px dashed var(--hair);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 28px;font-size:15px}
+.detail[hidden]{display:none}
+.detail h4{font-size:13px;font-weight:600;color:var(--soft);margin:0 0 6px}
+.detail ul{list-style:disc;padding-left:18px}
+.detail li{margin:0 0 4px}
+.none{color:var(--soft);margin:0}
+.meta{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:8px 20px;grid-column:1/-1;padding-top:10px;border-top:1px solid var(--hair)}
+.meta dt{font-size:13px;color:var(--soft)}
+.meta dd{margin:0;font-weight:600;white-space:nowrap}
+.mob{display:none;gap:16px;margin:0 0 4px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.note{font-size:13px;color:var(--soft);margin-top:24px;max-width:75ch}
+@media(max-width:760px){
+  .head{display:none}
+  .mob{display:flex}
+  .row{grid-template-columns:minmax(0,1fr) 44px;row-gap:8px}
+  .pairs{grid-column:1/-1}
+  .row .more{grid-column:2;grid-row:1}
+  .o p{grid-column:1/-1}
+  .pair.closed .o{display:none}
+  .pair,.sheet.no-done .pair,.sheet.no-open .pair{grid-template-columns:minmax(0,1fr)}
+  .link{display:none}
+  .o{padding:6px 0 0 24px;position:relative}
+  .o::before{content:'';position:absolute;left:8px;top:2px;width:10px;height:14px;border:solid var(--red);border-width:0 0 1.5px 1.5px}
+  .pair.closed .o::before{border-color:var(--hair)}
+  .sheet.no-done .o{padding-left:0}
+  .sheet.no-done .o::before{display:none}
+  .detail{grid-column:1/-1;grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Standup · __DATE__</h1>
+  <p class="sub">Riferito a __DAY_PHRASE__</p>
+  <div class="mob" role="group" aria-label="Sezioni"></div>
+  <div class="sheet" id="sheet"></div>
+  <p class="note">Progetti in ordine di prima attività. Ogni punto aperto è affiancato al risultato da cui deriva; “nessun seguito” indica un risultato che non ha lasciato nulla in sospeso. Esiti ricostruiti dalle conversazioni Pi e Claude; “completato” riguarda il singolo risultato, non l’intero progetto. Tempi stimati dagli intervalli fra eventi distanti al massimo 5 minuti, solo nei dettagli; costo non riportato.</p>
+</main>
+<script>
+window.STANDUP = __STANDUP_DATA__;
+window.esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+window.metaHTML = p => `<dl class="meta"><div><dt>Attività stimata</dt><dd>≈ ${esc(p.time)}</dd></div><div><dt>Tempo-agente cumulativo</dt><dd>≈ ${esc(p.agent)}</dd></div><div><dt>Fascia, pause incluse</dt><dd>${esc(p.span)}</dd></div><div><dt>Sessioni</dt><dd>${esc(p.sessions)}</dd></div><div><dt>Token, cache inclusa</dt><dd>${esc(p.tokens)}</dd></div></dl>`;
+</script>
+<script>
+{
+  const D = window.STANDUP;
+  const P = [...D.projects].sort((a, b) => a.span.slice(0, 5).localeCompare(b.span.slice(0, 5)));
+  const chip = k => `<span class="st ${k}"><i aria-hidden="true">${D.states[k].glyph}</i>${esc(D.states[k].label)}</span>`;
+  const opLi = o => `<li>${chip(o[0])}<b>${esc(o[1])}</b><p>${esc(o[2])}</p></li>`;
+  const pairs = p => {
+    const rows = p.done.map((d, i) => ({ done: d[0], open: p.open.filter(o => o[3] === i) }));
+    const orphans = p.open.filter(o => !p.done[o[3]]);
+    if (orphans.length) rows.push({ done: null, open: orphans });
+    return rows.map(r => `<li class="pair${r.open.length ? '' : ' closed'}">
+      <div class="d${r.done ? '' : ' orphan'}">${r.done ? esc(r.done) : 'Senza risultato di origine'}</div>
+      <span class="link" aria-hidden="true"></span>
+      <div class="o">${r.open.length ? `<span class="sr">Rimasto aperto: </span><ul>${r.open.map(opLi).join('')}</ul>` : '<span class="nf">nessun seguito</span>'}</div>
+    </li>`).join('');
+  };
+  const row = (p, i) => `<article class="row" aria-labelledby="h${i}">
+    <h3 id="h${i}">${esc(p.name)}</h3>
+    <ul class="pairs">${pairs(p)}</ul>
+    <button class="more" aria-expanded="false" aria-controls="d${i}" aria-label="Dettagli ${esc(p.name)}"></button>
+    <div class="detail" id="d${i}" hidden>
+      <div><h4>Risultati per esteso</h4><ul>${p.done.map(d => `<li>${esc(d[1])}</li>`).join('')}</ul></div>
+      <div><h4>Come risultava a fine giornata</h4>${p.evidence.length ? `<ul>${p.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<p class="none">Nessun punto aperto.</p>'}</div>
+      ${metaHTML(p)}
+    </div>
+  </article>`;
+  const colBtn = (k, label) => `<button class="colbtn" data-k="${k}" aria-expanded="true">${label}</button>`;
+  const sheet = document.getElementById('sheet');
+  sheet.innerHTML = `<div class="head"><span>Progetto</span><div class="phead">${colBtn('done', D.label + ' · completato')}${colBtn('open', D.label + ' · rimasto aperto')}</div><span></span></div>` + P.map(row).join('');
+  document.querySelector('.mob').innerHTML = colBtn('done', 'Completato') + colBtn('open', 'Rimasto aperto');
+
+  document.addEventListener('click', e => {
+    const c = e.target.closest('.colbtn');
+    if (c) {
+      sheet.classList.toggle('no-' + c.dataset.k);
+      document.querySelectorAll('.colbtn').forEach(b => b.setAttribute('aria-expanded', String(!sheet.classList.contains('no-' + b.dataset.k))));
+      return;
+    }
+    const m = e.target.closest('.more');
+    if (m) { const d = document.getElementById(m.getAttribute('aria-controls')); d.hidden = !d.hidden; m.setAttribute('aria-expanded', String(!d.hidden)); }
+  });
+}
+</script>
+</body>
+</html>

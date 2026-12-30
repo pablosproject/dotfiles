@@ -1,0 +1,43 @@
+[
+  {
+    "id": "attachment-management",
+    "name": "Attachment Management",
+    "version": "0.9.16",
+    "isDesktopOnly": false
+  },
+  {
+    "id": "obsidian-book-search-plugin",
+    "name": "Book Search",
+    "version": "0.7.5",
+    "minAppVersion": "0.15.0",
+    "isDesktopOnly": false
+  },
+  {
+    "id": "obsidian-excalidraw-plugin",
+    "name": "Excalidraw",
+    "version": "2.11.0",
+    "minAppVersion": "1.1.6",
+    "isDesktopOnly": false
+  },
+  {
+    "id": "obsidian-linter",
+    "name": "Linter",
+    "version": "1.31.2",
+    "minAppVersion": "1.12.0",
+    "isDesktopOnly": false
+  },
+  {
+    "id": "obsidian-minimal-settings",
+    "name": "Minimal Theme Settings",
+    "version": "8.2.1",
+    "minAppVersion": "1.11.1",
+    "isDesktopOnly": false
+  },
+  {
+    "id": "obsidian-style-settings",
+    "name": "Style Settings",
+    "version": "1.0.9",
+    "minAppVersion": "0.11.5",
+    "isDesktopOnly": false
+  }
+]

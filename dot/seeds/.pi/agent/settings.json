@@ -1,0 +1,44 @@
+{
+  "answer": {
+    "extractionModels": [
+      {
+        "id": "gpt-5.6-sol",
+        "provider": "openai-codex"
+      }
+    ]
+  },
+  "defaultModel": "gpt-6.1-sol",
+  "defaultProvider": "openai-codex",
+  "defaultThinkingLevel": "medium",
+  "defaultTools": [
+    "+codemode"
+  ],
+  "enabledModels": [
+    "openai-codex/gpt-6.1-sol",
+    "openai-codex/gpt-6.1-terra",
+    "openai-codex/gpt-6.2-sol",
+    "openai-codex/gpt-6.2-astra"
+  ],
+  "hideThinkingBlock": false,
+  "terminal": {
+    "showImages": true,
+    "showTerminalProgress": true
+  },
+  "theme": "system",
+  "treeFilterMode": "default",
+  "tuiMode": "fullscreen",
+  "packages": [
+    "npm:pi-web-access",
+    {
+      "skills": [],
+      "source": "npm:@plannotator/pi-extension"
+    },
+    "https://github.com/ayghri/i-have-adhd",
+    "npm:@furbyhaxx/pi-session-naming"
+  ],
+  "session": {
+    "titleGeneration": {
+      "language": "Italian"
+    }
+  }
+}

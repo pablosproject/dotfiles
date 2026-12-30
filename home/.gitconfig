@@ -1,0 +1,11 @@
+[user]
+	useConfigOnly = true
+[core]
+	editor = nvim
+	excludesFile = ~/.config/git/ignore
+[init]
+	defaultBranch = master
+[pull]
+	rebase = false
+[include]
+	path = ~/.gitconfig.local

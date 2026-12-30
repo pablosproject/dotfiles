@@ -1,0 +1,2 @@
+# Override Stow default ignores: deploy all selected payloads, not this control file.
+\.stow-local-ignore$

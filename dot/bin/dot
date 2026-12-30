@@ -1,0 +1,13 @@
+#!/bin/bash
+# Bash 3.2. Works from the checkout, from PATH, or through a symlink.
+set -eu
+entry=$0
+while [ -L "$entry" ]; do
+    link=$(readlink "$entry")
+    case "$link" in /*) entry=$link ;; *) entry=$(dirname -- "$entry")/$link ;; esac
+done
+DOT_APP=$(CDPATH='' cd -- "$(dirname -- "$entry")/.." && pwd -P)
+ROOT=$(CDPATH='' cd -- "$DOT_APP/.." && pwd -P)
+# shellcheck source=../lib/load.sh
+source "$DOT_APP/lib/load.sh"
+dot_main "$@"

@@ -1,0 +1,12 @@
+{
+  "cssTheme": "",
+  "theme": "system",
+  "showViewHeader": false,
+  "nativeMenus": true,
+  "translucency": false,
+  "showRibbon": false,
+  "accentColor": "#ff5900",
+  "interfaceFontFamily": "Inter",
+  "textFontFamily": "Inter",
+  "monospaceFontFamily": "Fira Code"
+}
