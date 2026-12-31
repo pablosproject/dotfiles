@@ -3,11 +3,16 @@
 cmd_help() {
     cat <<'HELP'
 Uso: dot [help|diff|apply|link|doctor|init|update] [--dry-run] [--target DIR]
-     dot init [--all] [--dry-run]
+     dot init [--all] [--vault DIR] [--dry-run]
+     dot export|import [APP] [--vault DIR] [--dry-run]
      dot init|update --only macos_defaults [--dry-run]
   diff    Simulazione Stow, senza scritture (non un diff dei contenuti).
   apply   Preflight e collegamenti Stow file per file; mai adotta/sovrascrive.
           Copia da dot/seeds le configurazioni iniziali mancanti.
+  export  Preferenze delle app di questo Mac -> apps/; nessun commit.
+  import  apps/ -> questo Mac: anteprima, conferma e backup.
+          APP: amethyst, iterm2, docker-desktop, bazecor, obsidian; senza APP, tutte.
+          --vault: vault Obsidian; se manca, usa OBSIDIAN_VAULT.
   link    Collega dot in ~/.local/bin, per usarlo senza percorso.
   doctor  Controlli locali, simulazione Stow e differenze delle preferenze macOS.
   init    Prepara questo Mac: pacchetti (con scelta delle app), collegamenti,

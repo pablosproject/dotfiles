@@ -11,6 +11,8 @@ source "$DOT_APP/lib/components/packages.sh"
 source "$DOT_APP/lib/components/git_identity.sh"
 # shellcheck source=components/shell_and_font.sh
 source "$DOT_APP/lib/components/shell_and_font.sh"
+# shellcheck source=components/app_preferences.sh
+source "$DOT_APP/lib/components/app_preferences.sh"
 # shellcheck source=components/seeds.sh
 source "$DOT_APP/lib/components/seeds.sh"
 # shellcheck source=components/macos_defaults.sh
@@ -29,5 +31,9 @@ source "$DOT_APP/commands/init.sh"
 source "$DOT_APP/commands/update.sh"
 # shellcheck source=../commands/link.sh
 source "$DOT_APP/commands/link.sh"
+# shellcheck source=../commands/export.sh
+source "$DOT_APP/commands/export.sh"
+# shellcheck source=../commands/import.sh
+source "$DOT_APP/commands/import.sh"
 # shellcheck source=main.sh
 source "$DOT_APP/lib/main.sh"

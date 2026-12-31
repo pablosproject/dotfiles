@@ -88,8 +88,10 @@ reject apply --target /
 reject apply diff --target "$target"
 reject export amethyst
 reject import amethyst
-reject export macos
-reject import macos
+reject export unknown
+reject import unknown
+reject export amethyst --target "$target"
+reject diff --vault /tmp
 reject apply --only macos_defaults
 reject update --only unknown
 reject update --only macos_defaults --target "$target"
@@ -236,6 +238,95 @@ printf 'NSGlobalDomain KeyRepeat integer 1\n' > "$conf"
 reject update --only macos_defaults
 grep -q 'tipo non valido' "$TMP/output"
 check 'ineffective writes and invalid settings are reported'
+# App preferences: fake applications, a plist-backed `defaults`, and no running apps.
+export DOT_APPLICATIONS="$TMP/Applications"
+mkdir -p "$DOT_APPLICATIONS"
+cat > "$TMP/bin/pgrep" <<'PGREP_STUB'
+#!/bin/bash
+[ "$2" = "${DOT_TEST_RUNNING:-}" ]
+PGREP_STUB
+chmod +x "$TMP/bin/pgrep"
+mv "$TMP/bin/defaults" "$TMP/bin/defaults-keys"
+cat > "$TMP/bin/defaults" <<'DOMAIN_STUB'
+#!/bin/bash
+file="$DOT_TEST_STORE/$2.plist"
+case "$1" in
+    export) [ -f "$file" ] && cat "$file" ;;
+    import) /usr/bin/python3 -c 'import os, plistlib, sys
+path = sys.argv[1]
+data = plistlib.load(open(path, "rb")) if os.path.exists(path) else {}
+data.update(plistlib.loads(sys.stdin.buffer.read()))
+plistlib.dump(data, open(path, "wb"))' "$file" ;;
+    *) exec "$(dirname "$0")/defaults-keys" "$@" ;;
+esac
+DOMAIN_STUB
+chmod +x "$TMP/bin/defaults"
+/usr/bin/python3 - "$repo/apps" "$DOT_TEST_STORE" "$HOME" <<'FIXTURES'
+import json, os, plistlib, sys
+apps, store, home = sys.argv[1:]
+def plist(path, data): plistlib.dump(data, open(path, "wb"), sort_keys=False)
+def write(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(json.dumps(data, indent=2) + "\n")
+plist(apps + "/amethyst.plist", {"margin": 5.0, "key": b"x"})
+plist(apps + "/iterm2.plist", {"HideTab": True, "New Bookmarks": [{"Guid": "A", "Font": "Fira"}]})
+plist(store + "/com.googlecode.iterm2.plist", {"HideTab": False, "Private": "host", "New Bookmarks": [
+    {"Guid": "LOCAL", "Font": "Monaco"}, {"Guid": "A", "Font": "Menlo", "Command": "ssh private"}]})
+write(apps + "/docker-desktop.json", {"AutoStart": False})
+write(home + "/Library/Group Containers/group.com.docker/settings-store.json", {"AutoStart": True, "Cpus": 8})
+write(apps + "/bazecor.json", {"settings": {"darkMode": "system"}})
+write(apps + "/obsidian/app.json", {"vimMode": True})
+write(apps + "/obsidian/appearance.json", {"theme": "system"})
+write(apps + "/obsidian/hotkeys.json", {"a": []})
+write(apps + "/obsidian/core-plugins.json", {"graph": False})
+write(apps + "/obsidian/community-plugins.json", ["linter"])
+write(home + "/vault dir/.obsidian/app.json", {"vimMode": False, "attachmentFolderPath": "private"})
+write(home + "/vault dir/.obsidian/community-plugins.json", ["local"])
+FIXTURES
+read_preference() {
+    /usr/bin/python3 -c 'import json, plistlib, sys
+raw = open(sys.argv[1], "rb").read()
+data = plistlib.loads(raw) if raw.startswith(b"<?xml") else json.loads(raw)
+print(eval(sys.argv[2], {"d": data}))' "$1" "$2"
+}
+run import
+grep -q 'amethyst: saltato, app non installata' "$TMP/output"
+mkdir "$DOT_APPLICATIONS"/{Amethyst,iTerm,Docker,Bazecor,Obsidian}.app
+iterm="$DOT_TEST_STORE/com.googlecode.iterm2.plist"
+docker="$HOME/Library/Group Containers/group.com.docker/settings-store.json"
+vault_dir="$HOME/vault dir"
+sums() { cat "$iterm" "$docker" "$vault_dir/.obsidian/"* "$repo"/apps/*.* "$repo"/apps/obsidian/* | shasum; }
+before=$(sums)
+run import --vault "$vault_dir" --dry-run
+run export --vault "$vault_dir" --dry-run
+if "$cli" import < /dev/null > "$TMP/output" 2>&1; then exit 1; fi
+if printf 's\n' | DOT_TEST_RUNNING=iTerm2 "$cli" import iterm2 > "$TMP/output" 2>&1; then exit 1; fi
+grep -q 'app aperta' "$TMP/output"
+[ "$before" = "$(sums)" ] && [ ! -e "$DOT_TEST_STORE/com.amethyst.Amethyst.plist" ]
+check 'app preferences: dry-run, refusal, and open apps write nothing'
+cp -R "$repo/apps" "$TMP/apps before"
+printf 's\n' | "$cli" import --vault "$vault_dir" > "$TMP/output" 2>&1
+grep -q 'bazecor: saltato' "$TMP/output"
+[ "$(read_preference "$DOT_TEST_STORE/com.amethyst.Amethyst.plist" 'd["margin"], d["key"]')" = "(5.0, b'x')" ]
+[ "$(read_preference "$iterm" 'd["HideTab"], d["Private"], [(p["Guid"], p["Font"], p.get("Command")) for p in d["New Bookmarks"]]')" = \
+    "(True, 'host', [('LOCAL', 'Monaco', None), ('A', 'Fira', 'ssh private')])" ]
+[ "$(read_preference "$docker" 'd["AutoStart"], d["Cpus"]')" = '(False, 8)' ]
+[ "$(read_preference "$vault_dir/.obsidian/app.json" 'd["vimMode"], d["attachmentFolderPath"]')" = "(True, 'private')" ]
+[ "$(read_preference "$vault_dir/.obsidian/community-plugins.json" 'd')" = "['local', 'linter']" ]
+[ "$(read_preference "$(ls -d "$HOME"/.local/state/dotfiles/backups/apps-*)/docker-desktop/settings-store.json" 'd["AutoStart"]')" = True ]
+run import --vault "$vault_dir" < /dev/null
+diff -r "$repo/apps" "$TMP/apps before"
+check 'import merges selected fields, keeps local ones, backs up, and is idempotent'
+defaults import com.googlecode.iterm2 - < <(/usr/bin/python3 -c 'import plistlib, sys
+sys.stdout.buffer.write(plistlib.dumps({"HideTab": False, "New Bookmarks": [{"Guid": "A", "Font": "Hack", "Command": "ssh private"}]}))')
+run export iterm2
+[ "$(read_preference "$repo/apps/iterm2.plist" 'd')" = "{'HideTab': False, 'New Bookmarks': [{'Guid': 'A', 'Font': 'Hack'}]}" ]
+if grep -rq private "$repo/apps"; then exit 1; fi
+rm -rf "$repo/apps/obsidian" "$repo"/apps/*.plist "$repo"/apps/*.json
+cp -R "$TMP/apps before/" "$repo/apps/"
+rm -rf "$DOT_APPLICATIONS"/*.app
+mv "$TMP/bin/defaults-keys" "$TMP/bin/defaults"
+check 'export updates selected fields only and leaves private ones out'
 # Full init in the temporary HOME, with stubs for every installer and download.
 printf 'com.apple.dock autohide bool true\n' > "$conf"
 cat > "$repo/Brewfile" <<'BREWFILE'

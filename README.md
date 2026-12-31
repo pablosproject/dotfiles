@@ -25,7 +25,7 @@ dotfiles/
 │   ├── .config/ # Neovim, Zed, Karabiner, ...
 │   ├── .agents/ # shared agent instructions and skills
 │   └── Library/ # Ghostty and Lazygit configuration under Application Support
-└── apps/        # inert preference exports and extension/plugin inventories
+└── apps/        # app preferences, copied with dot export and dot import
 ```
 
 Stow links individual files from `home/` into `~`. For example:
@@ -36,7 +36,7 @@ Stow links individual files from `home/` into `~`. For example:
 
 These are symlinks, not copies: edits take effect in both places. Shared
 directories remain ordinary directories rather than links into the repository.
-The exports in `apps/` are not linked or applied automatically.
+Preferences in `apps/` are copied instead; see [App preferences](#app-preferences).
 
 ## macOS setup scope
 
@@ -76,7 +76,7 @@ cd "$HOME/Personal_Projects/dotfiles"
 ./dot/bin/dot init
 ```
 
-`init` asks everything first, then:
+`init` asks almost everything first, then:
 
 1. installs the CLI tools and fonts in `Brewfile`, and the missing applications
    you keep selected (arrows, space, Enter). The choice is remembered on this Mac
@@ -85,7 +85,8 @@ cd "$HOME/Personal_Projects/dotfiles"
    them to `~/.local/state/dotfiles/backups/`. Declining skips linking;
 3. sets the Git identity and GitHub login in `~/.gitconfig.local`;
 4. installs Oh My Zsh and Ligalex Mono when missing;
-5. applies the [macOS settings](#macos-settings).
+5. applies the [macOS settings](#macos-settings);
+6. offers to import the [app preferences](#app-preferences).
 
 It can be run again at any time and reports what failed. Packages already
 installed are not upgraded.
@@ -109,6 +110,8 @@ These work from any directory:
 | `dot diff` | Preview the links Stow would create. |
 | `dot apply` | Check for conflicts, then create the links. |
 | `dot apply --dry-run` | Preview only; make no changes. |
+| `dot export [APP]` | Save this Mac's app preferences in `apps/`; it does not commit. |
+| `dot import [APP]` | Preview, confirm, back up, then apply `apps/` to this Mac. |
 | `dot link` | Link `dot` into `~/.local/bin`; never replaces an existing file. |
 | `dot doctor` | Check Git, Homebrew, Stow, linking conflicts, and macOS settings—not every installed app. |
 | `dot init` | Set up this Mac; see [Getting started](#getting-started). |
@@ -116,7 +119,7 @@ These work from any directory:
 | `dot update` | Check local Git/upstream state, then apply macOS settings; it does not fetch, pull, link, or upgrade packages. |
 | `dot update --only macos_defaults` | Apply macOS settings only, skipping the Git checks. |
 
-`--dry-run` previews `apply`, `init`, and `update` without writing.
+`--dry-run` previews `apply`, `init`, `update`, `export`, and `import` without writing.
 
 Use `--target /path/to/empty-directory` with `diff` or `apply` to try the links
 outside your home. Create the directory first. The destination is always printed;
@@ -202,17 +205,32 @@ you explicitly run Homebrew Bundle.
 
 ## App preferences
 
-`home/` contains the live, linked configuration files. `apps/` contains versioned
-snapshots instead: `dot apply` neither imports them nor captures changes made in
-an application. Git transfers the snapshots, not the live preferences.
+Some apps keep preferences in files that cannot be linked. Their selected settings
+are stored in `apps/` and copied with two commands:
 
-| App | Export/import |
+```sh
+dot export            # this Mac → apps/, every app
+dot export amethyst   # one app
+dot import            # apps/ → this Mac
+```
+
+| App | What is copied |
 | --- | --- |
-| `amethyst`, `iterm2` | Planned: read and write the selected keys through the macOS preferences system. |
-| `docker-desktop`, `bazecor` | Planned: export selected JSON fields and merge them on import. Bazecor keyboard layouts remain a separate, unverified restore path. |
-| `obsidian` | Planned: copy selected configuration files to and from an explicitly chosen vault. Notes are not copied; plugins are installed separately. |
+| `amethyst` | Layouts, window behavior, shortcuts |
+| `iterm2` | Profiles, colors, keys, interface |
+| `docker-desktop` | Interface, startup, and notifications |
+| `bazecor` | Application settings; **keyboard layouts are not included** |
+| `obsidian` | Editor, appearance, hotkeys, and enabled plugins of one vault; no notes. Install the plugins from Obsidian |
 
-None of these commands is implemented yet: update and restore the snapshots by hand.
+- `export` updates only the fields already in `apps/`, so hosts, commands, and paths
+  left out stay private. Review `git diff -- apps` before committing. To follow a new
+  setting, add its field to the file by hand.
+- `import` shows the differences, asks before applying them, and backs up the previous
+  preferences in `~/.local/state/dotfiles/backups/`. Other local settings are kept.
+  Quit the apps first: open ones are skipped.
+- Both accept `--dry-run`. `dot init` runs `import` as its last step.
+- Obsidian needs `--vault DIR`, or `OBSIDIAN_VAULT` set in `~/.config/zsh/local.zsh`.
+- Open Docker and Bazecor once before importing, so that their settings files exist.
 
 ## License
 

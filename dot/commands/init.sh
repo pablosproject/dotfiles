@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Set up this Mac: every question first, then the work. Safe to run again.
+# Set up this Mac: questions first, then the work; app preferences last. Safe to run again.
 cmd_init() {
     local skipped git_name git_email conflicts answer link=1 failed=''
     [ "$target_set" -eq 0 ] || fail 'init prepara la home: per una destinazione di prova usare apply --target'
@@ -34,8 +34,12 @@ cmd_init() {
     printf '\n== Preferenze macOS\n'
     (macos_defaults_apply) || failed="$failed\n  preferenze macOS"
 
+    # Last, because the apps must be installed first.
+    printf '\n== Preferenze delle app\n'
+    app_preferences import || failed="$failed\n  preferenze delle app: ripetere con dot import"
+
     printf '\nDa fare a mano: accessi e permessi delle app, runtime (Node, Java, ...),\n'
-    printf 'Claude Code, Codex, Pi, Herdr, Bazecor, MonoLisa e le preferenze in apps/.\n'
+    printf 'Claude Code, Codex, Pi, Herdr, Bazecor, MonoLisa e i plugin Obsidian.\n'
     if [ -n "$failed" ]; then
         printf 'Non riusciti (rilanciare dot init dopo aver risolto):%b\n' "$failed" >&2
         return 1
