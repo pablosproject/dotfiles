@@ -358,11 +358,13 @@ if "$cli" init < /dev/null > "$TMP/output" 2>&1; then exit 1; fi
 [ ! -e "$DOT_TEST_BUNDLE" ]
 check 'init --dry-run and missing answers install and change nothing'
 # Drop beta with the arrow key, drop and take back gamma with j, decline replacing.
-init '\033[B j  \nn\nAda Example\nada@example.com\n'
+if init '\033[B j  \nn\nAda Example\nada@example.com\n'; then exit 1; fi
+grep -q 'collegamenti: rifiutati' "$TMP/output"
 [ "$(cat "$DOT_TEST_BUNDLE")" = "$(grep -v beta "$repo/Brewfile")" ]
 [ "$(cat "$HOME/.other")" = mine ] && [ ! -L "$HOME/.other" ]
 [ "$(/usr/bin/git config --file "$HOME/.gitconfig.local" user.email)" = ada@example.com ]
 [ -d "$HOME/.oh-my-zsh" ]
+grep -q '^brew bundle install --verbose ' "$DOT_TEST_LOG"
 check 'init installs chosen apps and keeps existing files when declined'
 init '\ns\n'
 grep -q '◯.*beta@tip' "$TMP/output"

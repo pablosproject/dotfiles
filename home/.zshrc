@@ -1,6 +1,9 @@
 # Personal defaults. Runtime, client and machine-specific setup stays local.
 typeset -U path PATH
-path=("$HOME/Personal_Projects/dotfiles/dot/bin" "$HOME/.local/bin" $path)
+# This file is a link into the dotfiles checkout, wherever that is: find dot/bin from it.
+dotfiles=${${(%):-%x}:A:h:h}
+path=("$dotfiles/dot/bin" "$HOME/.local/bin" $path)
+unset dotfiles
 export EDITOR=nvim
 
 # Oh My Zsh is optional and installed manually; keep the existing avit theme.

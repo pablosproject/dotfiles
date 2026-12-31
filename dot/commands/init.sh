@@ -11,7 +11,8 @@ cmd_init() {
         printf '%s\n' "$conflicts" | head -10 | sed 's/^/  /'
         [ "$(printf '%s\n' "$conflicts" | wc -l)" -le 10 ] || printf '  ...\n'
         if [ "$dry" -eq 0 ]; then
-            read -r -p 'Spostarli in un backup e usare le versioni del repository? [s/N] ' answer || answer=
+            printf 'Con s vanno in un backup. Con n non viene collegata NESSUNA configurazione (Zed, Git, shell, skill, ...).\n'
+            read -r -p 'Spostarli in un backup e collegare tutto? [s/N] ' answer || answer=
             case "$answer" in s|S|si|SI|sì) ;; *) link=0 ;; esac
         fi
     fi
@@ -23,7 +24,8 @@ cmd_init() {
     if [ "$dry" -eq 1 ]; then
         printf 'Dry-run: per i dettagli dei collegamenti usare dot diff.\n'
     elif [ "$link" -eq 0 ]; then
-        printf 'Collegamenti saltati: nessun file modificato.\n'
+        printf 'Collegamenti saltati: nessuna configurazione è attiva.\n'
+        failed="$failed\n  collegamenti: rifiutati; rilanciare dot init e rispondere s"
     else
         stow_replace_conflicts || failed="$failed\n  collegamenti: vedere dot diff"
     fi

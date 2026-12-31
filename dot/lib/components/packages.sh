@@ -53,7 +53,9 @@ packages_install() {
         esac
         printf '%s\n' "$line"
     done < "$ROOT/Brewfile" > "$bundle"
-    brew bundle install --file="$bundle" --no-upgrade || result=1
+    # Without --verbose, brew bundle hides downloads until everything is installed.
+    printf 'Download e installazione: possono servire diversi minuti e la password del Mac.\n'
+    brew bundle install --verbose --file="$bundle" --no-upgrade || result=1
     rm -f "$bundle"
     return "$result"
 }

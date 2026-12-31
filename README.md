@@ -96,9 +96,10 @@ To link files without installing anything, use `dot diff` and `dot apply`.
 `apply` stops on conflicts and never adopts or overwrites existing files.
 
 The full path is only needed the first time: the linked `.zshrc` puts `dot` on
-`PATH` in new shells, assuming the checkout location above. If you use another
-location or have not linked `.zshrc`, run `./dot/bin/dot link` to add `dot` to
-`~/.local/bin`.
+`PATH` in new shells. If you have not linked `.zshrc`, run `./dot/bin/dot link` to add
+`dot` to `~/.local/bin`. The checkout can live anywhere, but links point to it: to
+move it, remove them first with `stow --dir=. --target="$HOME" --no-folding -D home`,
+then run `dot apply` from the new location.
 
 ## Commands
 
