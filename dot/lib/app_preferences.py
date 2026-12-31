@@ -30,9 +30,10 @@ class Domain:
 
     whole = False
     label = ""
+    # atomic: copy each value as a unit, so that an empty shortcut stays disabled.
 
-    def __init__(self, snapshot, domain):
-        self.snapshot, self.domain = snapshot, domain
+    def __init__(self, snapshot, domain, atomic=False):
+        self.snapshot, self.domain, self.atomic = snapshot, domain, atomic
 
     def read_snapshot(self):
         with open(self.snapshot, "rb") as handle:
@@ -57,6 +58,8 @@ class Domain:
 
 class Json:
     """A JSON snapshot of a settings file."""
+
+    atomic = False
 
     def __init__(self, snapshot, path, whole=False, create=False, label=""):
         self.label = label
@@ -179,6 +182,11 @@ def apps(folder, vault):
     ]
     return {
         "amethyst": ("Amethyst", "Amethyst", [Domain(at("amethyst.plist"), "com.amethyst.Amethyst")]),
+        "rectangle": (
+            "Rectangle",
+            "Rectangle",
+            [Domain(at("rectangle.plist"), "com.knollsoft.Rectangle", atomic=True)],
+        ),
         "iterm2": ("iTerm", "iTerm2", [Domain(at("iterm2.plist"), "com.googlecode.iterm2")]),
         "docker-desktop": ("Docker", "com.docker.backend", [Json(at("docker-desktop.json"), docker)]),
         "bazecor": ("Bazecor", "Bazecor", [Json(at("bazecor.json"), os.path.join(support, "Bazecor", "config.json"))]),
@@ -206,7 +214,7 @@ def export(name, sources, dry):
     for source in sources:
         old, live = source.read_snapshot(), source.read_live()
         if live:
-            new = select(old, live, source.whole)
+            new = {k: live.get(k, v) for k, v in old.items()} if source.atomic else select(old, live, source.whole)
             pending += [(source, new, line) for line in changes(old, new, source.label)]
     if not pending:
         print("%s: già aggiornato" % name)
@@ -222,7 +230,11 @@ def plan(name, process, sources):
     planned, lines = [], []
     for source in sources:
         before = source.read_live()
-        after = source.read_snapshot() if before is None else merge(before, source.read_snapshot())
+        wanted = source.read_snapshot()
+        if before is None:
+            after = wanted
+        else:
+            after = {**before, **wanted} if source.atomic else merge(before, wanted)
         if source.whole and isinstance(after, list):
             after = (before or []) + [item for item in after if item not in (before or [])]
         found = list(changes(before, after, source.label))

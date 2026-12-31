@@ -218,6 +218,7 @@ dot import            # apps/ → this Mac
 | App | What is copied |
 | --- | --- |
 | `amethyst` | Layouts, window behavior, shortcuts |
+| `rectangle` | Shortcuts, including disabled ones, gaps, and launch at login |
 | `iterm2` | Profiles, colors, keys, interface |
 | `docker-desktop` | Interface, startup, and notifications |
 | `bazecor` | Application settings; **keyboard layouts are not included** |

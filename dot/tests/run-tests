@@ -269,6 +269,8 @@ def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(json.dumps(data, indent=2) + "\n")
 plist(apps + "/amethyst.plist", {"margin": 5.0, "key": b"x"})
+plist(apps + "/rectangle.plist", {"larger": {}, "center": {"keyCode": 8}})
+plist(store + "/com.knollsoft.Rectangle.plist", {"larger": {"keyCode": 24}, "lastVersion": "1"})
 plist(apps + "/iterm2.plist", {"HideTab": True, "New Bookmarks": [{"Guid": "A", "Font": "Fira"}]})
 plist(store + "/com.googlecode.iterm2.plist", {"HideTab": False, "Private": "host", "New Bookmarks": [
     {"Guid": "LOCAL", "Font": "Monaco"}, {"Guid": "A", "Font": "Menlo", "Command": "ssh private"}]})
@@ -291,7 +293,7 @@ print(eval(sys.argv[2], {"d": data}))' "$1" "$2"
 }
 run import
 grep -q 'amethyst: saltato, app non installata' "$TMP/output"
-mkdir "$DOT_APPLICATIONS"/{Amethyst,iTerm,Docker,Bazecor,Obsidian}.app
+mkdir "$DOT_APPLICATIONS"/{Amethyst,Rectangle,iTerm,Docker,Bazecor,Obsidian}.app
 iterm="$DOT_TEST_STORE/com.googlecode.iterm2.plist"
 docker="$HOME/Library/Group Containers/group.com.docker/settings-store.json"
 vault_dir="$HOME/vault dir"
@@ -310,6 +312,8 @@ grep -q 'bazecor: saltato' "$TMP/output"
 [ "$(read_preference "$DOT_TEST_STORE/com.amethyst.Amethyst.plist" 'd["margin"], d["key"]')" = "(5.0, b'x')" ]
 [ "$(read_preference "$iterm" 'd["HideTab"], d["Private"], [(p["Guid"], p["Font"], p.get("Command")) for p in d["New Bookmarks"]]')" = \
     "(True, 'host', [('LOCAL', 'Monaco', None), ('A', 'Fira', 'ssh private')])" ]
+rectangle="$DOT_TEST_STORE/com.knollsoft.Rectangle.plist"
+[ "$(read_preference "$rectangle" 'd["larger"], d["center"], d["lastVersion"]')" = "({}, {'keyCode': 8}, '1')" ]
 [ "$(read_preference "$docker" 'd["AutoStart"], d["Cpus"]')" = '(False, 8)' ]
 [ "$(read_preference "$vault_dir/.obsidian/app.json" 'd["vimMode"], d["attachmentFolderPath"]')" = "(True, 'private')" ]
 [ "$(read_preference "$vault_dir/.obsidian/community-plugins.json" 'd')" = "['local', 'linter']" ]
@@ -320,6 +324,10 @@ check 'import merges selected fields, keeps local ones, backs up, and is idempot
 defaults import com.googlecode.iterm2 - < <(/usr/bin/python3 -c 'import plistlib, sys
 sys.stdout.buffer.write(plistlib.dumps({"HideTab": False, "New Bookmarks": [{"Guid": "A", "Font": "Hack", "Command": "ssh private"}]}))')
 run export iterm2
+defaults import com.knollsoft.Rectangle - < <(/usr/bin/python3 -c 'import plistlib, sys
+sys.stdout.buffer.write(plistlib.dumps({"larger": {"keyCode": 1}, "center": {}}))')
+run export rectangle
+[ "$(read_preference "$repo/apps/rectangle.plist" 'd')" = "{'larger': {'keyCode': 1}, 'center': {}}" ]
 [ "$(read_preference "$repo/apps/iterm2.plist" 'd')" = "{'HideTab': False, 'New Bookmarks': [{'Guid': 'A', 'Font': 'Hack'}]}" ]
 if grep -rq private "$repo/apps"; then exit 1; fi
 rm -rf "$repo/apps/obsidian" "$repo"/apps/*.plist "$repo"/apps/*.json

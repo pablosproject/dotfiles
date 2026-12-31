@@ -11,7 +11,7 @@ Uso: dot [help|diff|apply|link|doctor|init|update] [--dry-run] [--target DIR]
           Copia da dot/seeds le configurazioni iniziali mancanti.
   export  Preferenze delle app di questo Mac -> apps/; nessun commit.
   import  apps/ -> questo Mac: anteprima, conferma e backup.
-          APP: amethyst, iterm2, docker-desktop, bazecor, obsidian; senza APP, tutte.
+          APP: amethyst, rectangle, iterm2, docker-desktop, bazecor, obsidian; senza APP, tutte.
           --vault: vault Obsidian; se manca, usa OBSIDIAN_VAULT.
   link    Collega dot in ~/.local/bin, per usarlo senza percorso.
   doctor  Controlli locali, simulazione Stow e differenze delle preferenze macOS.
